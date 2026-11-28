@@ -41,9 +41,9 @@ fi
 
 DIRECT_CALLS="$REPO/glue/rexglue-sdk-main/gta4-recomp/tools/direct_calls.py"
 if [ "${DIRECT_CALLS_ENABLE:-0}" = "1" ]; then
-  python "$DIRECT_CALLS" apply
+  python "$(winpath "$DIRECT_CALLS")" apply
 else
-  python "$DIRECT_CALLS" undo
+  python "$(winpath "$DIRECT_CALLS")" undo
 fi
 echo "== building with $JOBS jobs"
 python "$REPO/glue/rexglue-sdk-main/gta4-recomp/tools/check_hack_registry.py" || { echo "!! hack registry check failed"; exit 1; }
@@ -67,7 +67,7 @@ cp "$NDK_SYSROOT_LIB/libc++_shared.so" "$JNILIBS/"
 echo "== checks"
 NM_OUT="$(mktemp)"
 "$NDK_BIN/llvm-nm" --defined-only "$BUILD_DIR/glue/gta4-recomp/libmain.so" > "$NM_OUT"
-python "$DIRECT_CALLS" check "$NM_OUT" || {
+python "$(winpath "$DIRECT_CALLS")" check "$(winpath "$NM_OUT")" || {
   echo "!! direct-call hook registry check failed"; exit 1; }
 rm -f "$NM_OUT"
 "$NDK_BIN/llvm-nm" -D --defined-only "$JNILIBS/libmain.so" | grep -E ' SDL_main$' >/dev/null || {
