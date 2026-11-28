@@ -200,8 +200,9 @@ bool VerifyInstance(VkInstance instance, uint32_t requested_api,
                     std::string& devices_json, std::string& error) {
   const auto enumerate = Get<PFN_vkEnumeratePhysicalDevices>(instance, "vkEnumeratePhysicalDevices");
   const auto properties = Get<PFN_vkGetPhysicalDeviceProperties>(instance, "vkGetPhysicalDeviceProperties");
+  const auto features = Get<PFN_vkGetPhysicalDeviceFeatures>(instance, "vkGetPhysicalDeviceFeatures");
   const auto properties2 = Get<PFN_vkGetPhysicalDeviceProperties2>(instance, "vkGetPhysicalDeviceProperties2");
-  if (!enumerate || !properties) {
+  if (!enumerate || !properties || !features) {
     error = "Selected loader is missing physical-device query functions";
     return false;
   }
@@ -226,6 +227,8 @@ bool VerifyInstance(VkInstance instance, uint32_t requested_api,
   for (uint32_t i = 0; i < count; ++i) {
     VkPhysicalDeviceProperties basic{};
     properties(devices[i], &basic);
+    VkPhysicalDeviceFeatures supported{};
+    features(devices[i], &supported);
     VkPhysicalDeviceDriverProperties driver{};
     driver.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES;
     if (requested_api >= VK_API_VERSION_1_1 && basic.apiVersion >= VK_API_VERSION_1_2 && properties2) {
@@ -275,7 +278,18 @@ bool VerifyInstance(VkInstance instance, uint32_t requested_api,
                     ",\"device_id\":" + std::to_string(basic.deviceID) +
                     ",\"driver_id\":" + std::to_string(driver.driverID) +
                     ",\"driver_name\":" + Quote(driver.driverName) +
-                    ",\"driver_info\":" + Quote(driver.driverInfo) + "}";
+                    ",\"driver_info\":" + Quote(driver.driverInfo) +
+                    ",\"features\":{"
+                    + "\"shaderInt64\":" + (supported.shaderInt64 ? "true" : "false")
+                    + ",\"depthClamp\":" + (supported.depthClamp ? "true" : "false")
+                    + ",\"sampleRateShading\":" + (supported.sampleRateShading ? "true" : "false")
+                    + ",\"independentBlend\":" + (supported.independentBlend ? "true" : "false")
+                    + ",\"fragmentStoresAndAtomics\":" + (supported.fragmentStoresAndAtomics ? "true" : "false")
+                    + ",\"vertexPipelineStoresAndAtomics\":" + (supported.vertexPipelineStoresAndAtomics ? "true" : "false")
+                    + ",\"geometryShader\":" + (supported.geometryShader ? "true" : "false")
+                    + ",\"fillModeNonSolid\":" + (supported.fillModeNonSolid ? "true" : "false")
+                    + ",\"shaderClipDistance\":" + (supported.shaderClipDistance ? "true" : "false")
+                    + "}}";
   }
   devices_json += "]";
   return true;
