@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Replace Git symlinks checked out as plain text files with real copies.
-
-Windows checkouts without core.symlinks leave each symlink as a small file
-holding its target path; compilers then try to build that path as source.
-Every repository in the tree (superproject and nested submodules) is scanned;
-replaced entries are marked assume-unchanged so status stays clean.
-"""
+"""Materialize Git symlinks checked out as text placeholders."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def git(repo, *args):
     return subprocess.run(['git', '-C', str(repo), *args], check=True,
-                          stdout=subprocess.PIPE).stdout
+                         stdout=subprocess.PIPE).stdout
 
 
 def repositories(root):
@@ -37,14 +31,17 @@ def materialize(repo):
         link = repo / rel
         if not link.is_file() or link.stat().st_size > 4096:
             continue
-        link_target = os.readlink(link) if link.is_symlink() else link.read_text(encoding='utf-8', errors='replace').strip()
+        link_target = (os.readlink(link) if link.is_symlink()
+                       else link.read_text(encoding='utf-8', errors='replace').strip())
         target = (link.parent / link_target).resolve()
-        if target.is_dir():
+        if target == link.resolve() or not target.exists():
+            continue
+        if link.is_symlink():
             link.unlink()
+        if target.is_dir():
             shutil.copytree(target, link)
         elif target.is_file():
-            if link.is_symlink():
-                link.unlink()\n            if target.resolve() == link.resolve():\n                continue\n            shutil.copyfile(target, link)
+            shutil.copyfile(target, link)
         else:
             continue
         replaced.append(rel)
