@@ -37,7 +37,8 @@ def materialize(repo):
         link = repo / rel
         if not link.is_file() or link.stat().st_size > 4096:
             continue
-        link_target = os.readlink(link) if link.is_symlink() else link.read_text(encoding='utf-8', errors='replace').strip()\n        target = (link.parent / link_target).resolve()
+        link_target = os.readlink(link) if link.is_symlink() else link.read_text(encoding='utf-8', errors='replace').strip()
+        target = (link.parent / link_target).resolve()
         if target.is_dir():
             link.unlink()
             shutil.copytree(target, link)
