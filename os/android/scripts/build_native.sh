@@ -7,7 +7,7 @@ JOBS="${1:-$(( $(nproc) > 3 ? $(nproc) - 2 : 1 ))}"
 [ -d "$ANDROID_NDK" ] || { echo "no NDK at $ANDROID_NDK"; exit 1; }
 
 python "$APP_DIR/scripts/materialize_symlinks.py"
-"$APP_DIR/scripts/setup_host_tools.sh"
+bash "$APP_DIR/scripts/setup_host_tools.sh"
 
 CPU_FLAGS="-march=armv8.2-a -fno-emulated-tls"
 if [ ! -f "$BUILD_DIR/build.ninja" ] || ! grep -q -- "-fno-emulated-tls" "$BUILD_DIR/CMakeCache.txt"; then
@@ -22,17 +22,13 @@ if [ ! -f "$BUILD_DIR/build.ninja" ] || ! grep -q -- "-fno-emulated-tls" "$BUILD
     _dxc="$REPO/out/host-tools/dxc/lib"
   fi
   cmake -S "$REPO" -B "$BUILD_DIR" -G Ninja \
-    -DCMAKE_C_FLAGS="$CPU_FLAGS" \
-    -DCMAKE_CXX_FLAGS="$CPU_FLAGS" \
+    -DCMAKE_C_FLAGS="$CPU_FLAGS" -DCMAKE_CXX_FLAGS="$CPU_FLAGS" \
     -DCMAKE_TOOLCHAIN_FILE="$REPO/toolchains/android.cmake" \
-    -DANDROID_NDK="$ANDROID_NDK" \
-    -DANDROID_ABI=arm64-v8a \
-    -DANDROID_PLATFORM=android-28 \
-    -DANDROID_STL=c++_shared \
+    -DANDROID_NDK="$ANDROID_NDK" -DANDROID_ABI=arm64-v8a \
+    -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_shared \
     -DLIBERTY_RECOMP_TARGET_PLATFORM=android \
     -DLIBERTY_RECOMP_ANDROID_RUNTIME_ASSETS=ON \
-    -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
-    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+    -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
     -DREXGLUE_ENABLE_TRACY=OFF \
     -DGTA4_NATIVE_SPIRV_VAL="$(winpath "$_spirv_val")" \
     -DGTA4_NATIVE_GLSLANG_VALIDATOR="$(winpath "$_glslang")" \
@@ -52,9 +48,7 @@ cmake --build "$BUILD_DIR" --target LibertyRecomp -- -j"$JOBS" || { echo "!! nat
 echo "== staging libraries"
 mkdir -p "$JNILIBS"
 rm -f "$JNILIBS"/libmain.so "$JNILIBS"/libliberty_install.so "$JNILIBS"/librexruntime.so "$JNILIBS"/librexgpu-*.so "$JNILIBS"/libSDL3.so "$JNILIBS"/libc++_shared.so
-for so in "$BUILD_DIR"/glue/gta4-recomp/libmain.so \
-          "$BUILD_DIR"/glue/gta4-recomp/libliberty_install.so "$REX_OUT_DIR"/librexruntime.so \
-          "$REX_OUT_DIR"/librexgpu-*.so "$REX_OUT_DIR"/libSDL3.so; do
+for so in "$BUILD_DIR"/glue/gta4-recomp/libmain.so "$BUILD_DIR"/glue/gta4-recomp/libliberty_install.so "$REX_OUT_DIR"/librexruntime.so "$REX_OUT_DIR"/librexgpu-*.so "$REX_OUT_DIR"/libSDL3.so; do
   [ -f "$so" ] || continue
   if [ "${STRIP:-0}" = "1" ]; then
     "$NDK_BIN/llvm-strip" --strip-unneeded -o "$JNILIBS/$(basename "$so")" "$so"
@@ -67,11 +61,9 @@ cp "$NDK_SYSROOT_LIB/libc++_shared.so" "$JNILIBS/"
 echo "== checks"
 NM_OUT="$(mktemp)"
 "$NDK_BIN/llvm-nm" --defined-only "$BUILD_DIR/glue/gta4-recomp/libmain.so" > "$NM_OUT"
-python "$(winpath "$DIRECT_CALLS")" check "$(winpath "$NM_OUT")" || {
-  echo "!! direct-call hook registry check failed"; exit 1; }
+python "$(winpath "$DIRECT_CALLS")" check "$(winpath "$NM_OUT")" || { echo "!! direct-call hook registry check failed"; exit 1; }
 rm -f "$NM_OUT"
-"$NDK_BIN/llvm-nm" -D --defined-only "$JNILIBS/libmain.so" | grep -E ' SDL_main$' >/dev/null || {
-  echo "!! SDL_main is not exported from libmain.so"; exit 1; }
+"$NDK_BIN/llvm-nm" -D --defined-only "$JNILIBS/libmain.so" | grep -E ' SDL_main$' >/dev/null || { echo "!! SDL_main is not exported from libmain.so"; exit 1; }
 for so in "$JNILIBS"/*.so; do
   for need in $("$NDK_BIN/llvm-readelf" -d "$so" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
     case "$need" in
