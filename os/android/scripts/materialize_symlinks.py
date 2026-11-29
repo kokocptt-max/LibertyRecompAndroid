@@ -43,7 +43,8 @@ def materialize(repo):
             link.unlink()
             shutil.copytree(target, link)
         elif target.is_file():
-            shutil.copyfile(target, link)
+            if link.is_symlink():
+                link.unlink()\n            if target.resolve() == link.resolve():\n                continue\n            shutil.copyfile(target, link)
         else:
             continue
         replaced.append(rel)
